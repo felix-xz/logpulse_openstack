@@ -222,7 +222,301 @@ with tabs["Anomalies"]:
                 st.markdown(f"**Instance:** `{r['instance_id']}`")
             st.code("\n".join(r["evidence"]), language="log")
 
-# ================================================================== Day 2 tabs
-for name in ["Incidents & Correlation", "Predictions & Risk", "Ask the Advisor", "Agent workflow"]:
-    with tabs[name]:
-        st.info("Available after Day 2 (run `python pipeline.py`).")
+# ================================================================== Incidents & Correlation
+LEVEL_COLORS = {"INFO": "#9c9c9c", "WARNING": "#fbb315", "ERROR": "#dc3c3d", "CRITICAL": "#dc3c3d"}
+
+
+def incident_label(i: dict) -> str:
+    star = " ✔ known failure" if i["contains_labelled_failure"] else ""
+    return (f"{i['incident_id']} · {i['run']} · {i['start'][:19].replace('T', ' ')} · {i['priority']} · "
+            f"root: {i['root_cause_service']} · {', '.join(i['triggers'])}{star}")
+
+
+def evidence_graph(inc: dict) -> go.Figure:
+    """Services (bottom) <- anomalies (middle) <- VMs (top); dependency arrows api -> scheduler -> compute."""
+    order = config.CONTEXT["service_order"]
+    pos = {s: (i * 2.0, 0.0) for i, s in enumerate(order)}
+    an = anomalies[anomalies["anomaly_id"].isin(inc["anomaly_ids"])].reset_index(drop=True)
+    for k, r in an.iterrows():
+        pos[r["anomaly_id"]] = (k * 4.0 / max(len(an) - 1, 1) if len(an) > 1 else 2.0, 1.0)
+    vms = inc["instance_ids"]
+    for k, v in enumerate(vms):
+        pos[v] = (k * 4.0 / max(len(vms) - 1, 1) if len(vms) > 1 else 2.0, 2.0)
+    fig = go.Figure()
+
+    def edge(a, b, color, dash=None):
+        fig.add_scatter(x=[pos[a][0], pos[b][0]], y=[pos[a][1], pos[b][1]], mode="lines", hoverinfo="skip",
+                        line=dict(color=color, width=2, dash=dash), showlegend=False)
+    for s, callees in config.CONTEXT["dependencies"].items():
+        for c in callees:
+            edge(s, c, "#cccccc", "dot")
+    for _, r in an.iterrows():
+        edge(r["anomaly_id"], r["service"], "#999999")
+        if r["instance_id"] in pos:
+            edge(r["instance_id"], r["anomaly_id"], "#999999")
+    svc_color = [config.STATUS_COLORS["High"] if s == inc["root_cause_service"] else SC[s] for s in order]
+    fig.add_scatter(x=[pos[s][0] for s in order], y=[0] * 3, mode="markers+text", text=order, textposition="bottom center",
+                    marker=dict(size=34, color=svc_color, line=dict(color="white", width=2)), name="service",
+                    hovertext=[f"{s}{' (root-cause candidate)' if s == inc['root_cause_service'] else ''}" for s in order],
+                    hoverinfo="text")
+    if len(an):
+        fig.add_scatter(x=[pos[a][0] for a in an["anomaly_id"]], y=[1] * len(an), mode="markers+text",
+                        text=an["anomaly_id"], textposition="middle right", name="anomaly",
+                        marker=dict(size=18, symbol="diamond", color="#f18a59", line=dict(color="white", width=2)),
+                        hovertext=[f"{r.anomaly_id}: {r.metric} = {r.value:.2f} (baseline {r.baseline:.2f})"
+                                   for r in an.itertuples()], hoverinfo="text")
+    if vms:
+        fig.add_scatter(x=[pos[v][0] for v in vms], y=[2] * len(vms), mode="markers+text", name="VM",
+                        text=[v[:8] for v in vms], textposition="top center",
+                        marker=dict(size=16, color=config.NORMAL_COLOR, line=dict(color="white", width=2)),
+                        hovertext=vms, hoverinfo="text")
+    fig.update_layout(template="plotly_white", height=340, margin=dict(l=10, r=10, t=30, b=10),
+                      xaxis=dict(visible=False, range=[-0.8, 5.2]), yaxis=dict(visible=False, range=[-0.6, 2.6]),
+                      legend=dict(orientation="h", y=1.1), title="Evidence graph (root-cause candidate in red)")
+    return fig
+
+
+with tabs["Incidents & Correlation"]:
+    st.header("Incidents & correlation")
+    if not incidents:
+        st.info("Run `python pipeline.py` to build incidents.")
+    else:
+        inc_sel = [i for i in incidents if i["run"] in runs]
+        st.caption("Anomalies within ±60 s are grouped; events are linked by request_id and instance_id. "
+                   "Root-cause candidate = service with the earliest service-level anomaly.")
+        tbl = pd.DataFrame([{"incident": i["incident_id"], "run": i["run"], "start": i["start"][:19].replace("T", " "),
+                             "priority": i["priority"], "services": ", ".join(i["services"]),
+                             "anomalies": i["n_anomalies"], "VMs": len(i["instance_ids"]),
+                             "triggers": ", ".join(i["triggers"]), "root cause": i["root_cause_service"],
+                             "known failure": "✔" if i["contains_labelled_failure"] else ""} for i in inc_sel])
+        st.dataframe(tbl, hide_index=True, width="stretch", height=250)
+        if inc_sel:
+            default = sorted(range(len(inc_sel)), key=lambda k: (not inc_sel[k]["contains_labelled_failure"],
+                                                                 -len(inc_sel[k]["services"]),
+                                                                 inc_sel[k]["priority"] != "High"))[0]
+            inc = st.selectbox("Incident", inc_sel, index=default, format_func=incident_label)
+            c1, c2 = st.columns([1, 1])
+            with c1:
+                st.markdown(f"#### Root-cause candidate: `{inc['root_cause_service']}`")
+                st.write(inc["root_cause_reason"])
+                st.markdown(f"**Services:** {', '.join(inc['services'])} · **Triggers:** {', '.join(inc['triggers'])}  \n"
+                            f"**VMs:** {', '.join(v[:8] for v in inc['instance_ids']) or '-'}  \n"
+                            f"**Impacted callers:** {', '.join(inc['impacted_upstream']) or '-'}  \n"
+                            f"**Context:** {inc['context']['environment']} · {inc['context']['version']}")
+            with c2:
+                st.plotly_chart(evidence_graph(inc), width="stretch")
+            tl = pd.DataFrame(inc["timeline"])
+            if len(tl):
+                tl["time"] = pd.to_datetime(tl["time"])
+                fig = px.scatter(tl, x="time", y="service", color="level", color_discrete_map=LEVEL_COLORS,
+                                 hover_data={"message": True, "template_id": True, "instance_id": True},
+                                 category_orders={"service": config.CONTEXT["service_order"]},
+                                 title="Event timeline")
+                fig.update_traces(marker=dict(size=11, line=dict(color="white", width=1)))
+                fig.update_layout(template="plotly_white", height=300, margin=dict(l=10, r=10, t=40, b=10))
+                st.plotly_chart(fig, width="stretch")
+                st.dataframe(tl[["time", "service", "level", "template_id", "message"]], hide_index=True,
+                             width="stretch", height=300)
+
+# ================================================================== Predictions & Risk
+with tabs["Predictions & Risk"]:
+    st.header("Predictions & risk")
+    if predictions is None or model_metrics is None:
+        st.info("Run `python pipeline.py` to train the prediction model.")
+    else:
+        mm = model_metrics
+        st.caption(f"Early-warning model: RandomForest trained on features from only the first "
+                   f"{int(100 * mm['setup']['prefix_ratio'])} % of each VM's events. Probabilities are out-of-fold "
+                   f"(each VM is scored by a model that never saw it).")
+        rc = p_sel["risk_level"].value_counts()
+        k = st.columns(5)
+        k[0].metric("🔴 High risk", int(rc.get("High", 0)))
+        k[1].metric("🟠 Medium risk", int(rc.get("Medium", 0)))
+        k[2].metric("🟢 Low risk", int(rc.get("Low", 0)))
+        k[3].metric("RF F1 (CV)", f"{mm['cross_validation']['random_forest']['f1']:.2f}",
+                    help=f"{mm['cross_validation']['k_folds']}-fold stratified CV")
+        k[4].metric("Baseline LR F1 (CV)", f"{mm['cross_validation']['logistic_regression']['f1']:.2f}")
+
+        st.subheader("Risk table")
+        lv = st.multiselect("Risk level", ["High", "Medium", "Low"], default=["High", "Medium"])
+        rt = p_sel[p_sel["risk_level"].isin(lv)].assign(
+            risk=lambda d: d["risk_level"].map(RISK_ICON), known_failure=lambda d: d["label"].map({1: "✔", 0: ""}),
+            stall_watchdog=lambda d: d.apply(lambda r: f"fired {r['alert_lead_s']:.0f}s before spawn done"
+                                             if r["stall_alert"] == 1 else "", axis=1))
+        st.dataframe(style_risk(rt[["instance_id", "run", "failure_probability", "risk", "top_features", "stall_s",
+                                    "stall_watchdog", "known_failure"]]),
+                     hide_index=True, width="stretch", height=260)
+
+        st.subheader("Model quality")
+        rows = []
+        for name, key in [("RandomForest", "random_forest"), ("Logistic regression (baseline)", "logistic_regression")]:
+            h, c = mm["holdout_test"][key], mm["cross_validation"][key]
+            rows.append({"model": name, "hold-out P": h["precision"], "hold-out R": h["recall"], "hold-out F1": h["f1"],
+                         "CV P": c["precision"], "CV R": c["recall"], "CV F1": c["f1"], "CV ROC-AUC": c["roc_auc"],
+                         "mean fold F1": c["mean_fold_f1"]})
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        st.caption(f"Hold-out test set: {mm['holdout_test']['n_test']} VMs containing only "
+                   f"{mm['holdout_test']['n_failures_in_test']} failure - with 4 labelled failures in total, perfect "
+                   f"scores are expected from one strong timing signal and should not be over-interpreted.")
+        c1, c2 = st.columns(2)
+        c1.image(str(config.FIGURES / "06_confusion_matrix.png"), width="stretch")
+        c2.image(str(config.FIGURES / "07_feature_importance.png"), width="stretch")
+
+        lk, wd = mm["leakage_check"], mm["stall_watchdog"]
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            st.markdown("**Leakage check**")
+            st.metric("Run-identification AUC (our features)", lk["run_identification_auc_with_our_features"],
+                      help="Can our features tell which log file a VM came from? 0.5 = no")
+            st.metric("…with time features added", lk["run_identification_auc_with_leaky_time_features"])
+            st.caption("Time-of-day / timestamps identify the run perfectly, so they are excluded.")
+        with c2:
+            st.markdown("**How early can we predict?** (CV F1 vs share of events seen)")
+            sens = pd.DataFrame(mm["prefix_sensitivity_cv"]).T.reset_index(names="prefix")
+            sens["events seen"] = sens["events_seen_of_28"].astype(int).astype(str) + " / 28"
+            fig = px.bar(sens, x="events seen", y="f1", text="f1", color_discrete_sequence=[config.NORMAL_COLOR])
+            fig.update_layout(template="plotly_white", height=230, margin=dict(l=10, r=10, t=10, b=10), yaxis_range=[0, 1.1])
+            st.plotly_chart(fig, width="stretch")
+        with c3:
+            st.markdown("**Real-time stall watchdog**")
+            st.write(wd["rule"])
+            st.metric("Failures caught (abnormal run)", f"{wd['abnormal_run']['TP']} / "
+                      f"{wd['abnormal_run']['TP'] + wd['abnormal_run']['FN']}",
+                      help=f"false positives: {wd['abnormal_run']['FP']}; alerts in normal runs: {wd['alerts_in_normal_runs']}")
+            leads = sorted(wd["lead_time_s_before_spawn_completes"].values())
+            st.metric("Warning lead time", f"{leads[0]:.0f}-{leads[-1]:.0f} s", help="before the slow spawn finished")
+
+        if forecasts:
+            st.subheader("Trend forecast: time to threshold")
+            fc = pd.DataFrame(forecasts["latest"])
+            fc = fc[fc["run"].isin(runs)]
+            st.dataframe(fc[["run", "service", "metric", "current", "threshold", "slope_per_min",
+                             "minutes_to_threshold", "status"]], hide_index=True, width="stretch")
+            c1, c2, c3 = st.columns(3)
+            fr = c1.selectbox("Run", runs, index=runs.index("normal2") if "normal2" in runs else 0, key="fc_run")
+            fs = c2.selectbox("Service", sorted(metrics["service"].unique()), key="fc_svc")
+            fm = c3.selectbox("Metric", list(config.TREND_THRESHOLDS), index=1, key="fc_met")
+            g = metrics[(metrics["run"] == fr) & (metrics["service"] == fs)].sort_values("window_start").tail(90)
+            n = forecasts["last_n_windows"]
+            last = g.tail(n)
+            fig = go.Figure()
+            fig.add_scatter(x=g["window_start"], y=g[fm], mode="lines", name=fm, line=dict(color=SC[fs], width=2))
+            y = last[fm].astype(float)
+            if y.notna().sum() >= 3:
+                import numpy as np
+                t = np.arange(len(y))
+                b, a = np.polyfit(t[y.notna()], y[y.notna()], 1)
+                fut = 30
+                xs = pd.date_range(last["window_start"].iloc[0], periods=len(y) + fut, freq="1min")
+                fig.add_scatter(x=xs, y=a + b * np.arange(len(xs)), mode="lines", name=f"trend (last {n} min) + 30 min",
+                                line=dict(color="#666666", dash="dash", width=1.5))
+            fig.add_hline(y=config.TREND_THRESHOLDS[fm], line_color=config.STATUS_COLORS["High"], line_dash="dot",
+                          annotation_text="threshold")
+            fig.update_layout(**PLOT_LAYOUT, height=320, legend=dict(orientation="h", y=1.15))
+            st.plotly_chart(fig, width="stretch")
+            pre = pd.DataFrame(forecasts["pre_incident_backtest"])
+            if len(pre):
+                with st.expander("Back-test: was there a rising trend in the 15 minutes before each incident?"):
+                    st.dataframe(pre, hide_index=True, width="stretch")
+                    st.caption("Honest result: before every incident the metrics were flat (minutes-to-threshold in "
+                               "the hundreds or none) - these failures were sudden, so a linear trend gives no early "
+                               "warning here; the VM-level model and the stall watchdog do.")
+
+# ================================================================== Ask the Advisor
+with tabs["Ask the Advisor"]:
+    st.header("Ask the Advisor")
+
+    @st.cache_resource
+    def get_advisor():
+        from agents.advisor_agent import AdvisorAgent
+        return AdvisorAgent()
+
+    try:
+        advisor = get_advisor()
+    except FileNotFoundError:
+        advisor = None
+        st.info("Run `python pipeline.py` first.")
+    if advisor is not None:
+        st.caption(f"LLM: **Gemini `{advisor.model}`**" if advisor.api_key else
+                   "LLM: **off** (no GEMINI_API_KEY in .env) → answers come from the rule-based fallback, "
+                   "built from the same evidence.")
+        c1, c2 = st.columns([1, 1])
+        with c1:
+            st.subheader("Explain an incident or VM")
+            inc_sel = [i for i in (incidents or []) if i["run"] in runs]
+            opts = [i["incident_id"] for i in sorted(inc_sel, key=lambda i: (not i["contains_labelled_failure"],
+                                                                              -len(i["services"]),
+                                                                              i["priority"] != "High"))]
+            opts += [p for p in p_sel.loc[p_sel["risk_level"] != "Low", "instance_id"]]
+            target = st.selectbox("Incident / VM", opts,
+                                  format_func=lambda t: t if t.startswith("INC-") else f"VM {t[:8]} (risk table)")
+            if st.button("Explain this", type="primary") and target:
+                ex = advisor.explain(target)
+                st.success(ex["summary"])
+                cf = ex.get("confidence", {})
+                st.markdown(f"**Confidence:** {cf.get('level')} ({cf.get('source')}: {cf.get('value')})  \n"
+                            f"**Expected impact:** {ex.get('expected_impact')}")
+                for n, a_ in enumerate(ex.get("recommended_actions", []), 1):
+                    st.markdown(f"**{n}. {a_['title']}** - {a_['action']}  \n*Why:* {a_['why']}  \n"
+                                f"*Expected recovery:* {a_['expected_recovery']}")
+                ev = ex.get("evidence", {})
+                if ev.get("metrics"):
+                    st.markdown("**Metric evidence**  \n" + "  \n".join(f"- {m_}" for m_ in ev["metrics"]))
+                if ev.get("prediction"):
+                    st.markdown("**Prediction**  \n" + "  \n".join(f"- {p_}" for p_ in ev["prediction"]))
+                if ev.get("log_lines"):
+                    st.code("\n".join(ev["log_lines"]), language="log")
+        with c2:
+            st.subheader("Chat")
+            if "chat" not in st.session_state:
+                st.session_state.chat = []
+            examples = ["Why is latency high on nova-api?", "What should I do?", "Which service is most at risk?",
+                        "Which VMs are likely to fail and why?"]
+            ex_cols = st.columns(2)
+            clicked = None
+            for i, q in enumerate(examples):
+                if ex_cols[i % 2].button(q, key=f"ex{i}"):
+                    clicked = q
+            q = st.chat_input("Ask about anomalies, incidents, risk…") or clicked
+            if q:
+                with st.spinner("Thinking…"):
+                    r = advisor.ask(q, run=None if run_choice == "All runs" else run_choice)
+                st.session_state.chat.append((q, r["answer"], r["source"]))
+            for q_, a_, s_ in reversed(st.session_state.chat[-6:]):
+                with st.chat_message("user"):
+                    st.write(q_)
+                with st.chat_message("assistant"):
+                    st.markdown(a_)
+                    st.caption(f"source: {s_}")
+
+# ================================================================== Agent workflow
+with tabs["Agent workflow"]:
+    st.header("Agent workflow")
+    st.graphviz_chart("""
+    digraph G {
+      rankdir=LR; node [shape=box, style="rounded,filled", fillcolor="#eef4fc", color="#257de0", fontname="Helvetica"];
+      raw [label="Raw logs\\n3 files, 207,820 lines\\n+ anomaly_labels.txt", fillcolor="#f2f2f2", color="#999999"];
+      a1 [label="1  ParserAgent\\nregex parse, templates,\\nlabels"];
+      a2 [label="2  AnomalyAgent\\nrolling z-score (1-min)\\n+ IsolationForest (per VM)"];
+      a3 [label="3  CorrelationAgent\\n±60 s grouping, request/\\ninstance links, root cause"];
+      a4 [label="4  PredictionAgent\\nRandomForest early warning,\\nstall watchdog, trends"];
+      a5 [label="5  AdvisorAgent\\nplaybook + Gemini Q&A\\n(rule-based fallback)"];
+      ui [label="Streamlit dashboard", fillcolor="#f2f2f2", color="#999999"];
+      raw -> a1 [label="  .log"]; a1 -> a2 [label="parsed.parquet"]; a2 -> a3 [label="anomalies.parquet"];
+      a3 -> a4 [label="incidents.json"]; a2 -> a4 [label="metrics.parquet"];
+      a4 -> a5 [label="predictions.parquet\\nforecasts.json"]; a3 -> a5; a5 -> ui [label="advisor_report.json"];
+    }""")
+    st.dataframe(pd.DataFrame([
+        ["1 ParserAgent", "raw .log files, labels", "Regex designed from the real line format; masks ids/numbers → 104 templates",
+         "parsed.parquet, templates.csv, parser_stats.json"],
+        ["2 AnomalyAgent", "parsed.parquet", "1-min metrics per service, rolling z-score (30 windows, |z|>3), normal-spike rule; "
+         "IsolationForest on per-VM template counts + timing (trained on normal runs)", "metrics.parquet, anomalies.parquet/json"],
+        ["3 CorrelationAgent", "anomalies, parsed", "Groups anomalies within ±60 s, links events by request_id / instance_id, "
+         "earliest service-level anomaly = root cause, adds environment context", "incidents.json"],
+        ["4 PredictionAgent", "parsed, metrics, incidents", "RandomForest on the first 50 % of each VM's events (+ LR baseline, "
+         "leakage check), stall watchdog, linear-trend time-to-threshold", "predictions.parquet, forecasts.json, model_metrics.json"],
+        ["5 AdvisorAgent", "all outputs + playbook.py", "explain(): root cause, evidence, actions, confidence, impact; "
+         "ask(): Gemini answers only from a JSON evidence pack, rule-based fallback", "advisor_report.json, chat answers"],
+    ], columns=["agent", "input", "logic", "output"]), hide_index=True, width="stretch")
+    st.caption("Agents communicate through files in data/processed/, so the dashboard loads results instantly "
+               "without re-running the models. One command runs everything: `python pipeline.py`.")

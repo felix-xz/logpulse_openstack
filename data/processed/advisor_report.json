@@ -1,0 +1,857 @@
+{
+ "incidents": [
+  {
+   "target": "INC-030",
+   "type": "incident",
+   "summary": "INC-030 (normal2, 2017-05-17 06:24:45): 5 anomalies on nova-api, nova-compute. Likely root cause: nova-api - nova-api showed the first service-level anomaly (p95_resp_time) at 06:25:00; nova-compute only have VM-level symptoms. Recommended: API latency spike -> Check nova-api worker saturation and the slowest endpoints (e.g. GET /servers/detail); scale API workers or rate-limit polling clients; verify DB / keystone latency.",
+   "root_cause": {
+    "service": "nova-api",
+    "reason": "nova-api showed the first service-level anomaly (p95_resp_time) at 06:25:00; nova-compute only have VM-level symptoms."
+   },
+   "evidence": {
+    "log_lines": [
+     "06:25:03.044 nova-api ERROR Bad response code while validating token: 503",
+     "06:25:03.046 nova-api CRITICAL Unable to validate token: Failed to fetch token data from identity server",
+     "nova-api.log.1.2017-05-17_12:02:19 2017-05-17 06:24:44.769 25749 INFO nova.osapi_compute.wsgi.server [req-10bc4ab1-6506-49fb-9fa5-157869ff2604 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-17 06:24:45.222 2931 INFO nova.virt.libvirt.driver [req-27d8ce09-2e76-4fdb-9dd4-3a7f4a00d2f2 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4c",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-17 06:24:58.451 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: 96c58299-fc8f-4be0-942e-8bcf09431769] VM S",
+     "nova-api.log.2017-05-17_12:02:19 2017-05-17 06:25:17.855 25788 INFO nova.metadata.wsgi.server [req-a9b49749-4c38-420a-a4c6-9677ecfd1810 - - - - -] 10.11.28.201,10.11.10.1 \"GET /openstack/2013-10-17/us",
+     "nova-api.log.1.2017-05-17_12:02:19 2017-05-17 06:25:03.049 25749 INFO nova.osapi_compute.wsgi.server [req-abcdb287-429c-40a5-8e79-d490d4fb7410 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335"
+    ],
+    "metrics": [
+     "A0044 nova-compute duration_s = 22.15 vs baseline 43.69 (IF score 0.692)",
+     "A0045 nova-api p95_resp_time = 2.24 vs baseline 0.37 (z 18.7)",
+     "A0046 nova-api log_volume_drop = 0.00 vs baseline 70.10 (z 8.4)",
+     "A0047 nova-api log_volume_drop = 0.00 vs baseline 67.67 (z 4.44)",
+     "A0048 nova-api log_volume_drop = 0.00 vs baseline 65.23 (z 3.33)"
+    ],
+    "prediction": [
+     "VM 96c58299: failure probability 0.03 (Low)"
+    ]
+   },
+   "recommended_actions": [
+    {
+     "pattern": "api_latency_spike",
+     "title": "API latency spike",
+     "action": "Check nova-api worker saturation and the slowest endpoints (e.g. GET /servers/detail); scale API workers or rate-limit polling clients; verify DB / keystone latency.",
+     "why": "p95 response time rose far above its rolling 30-minute baseline. Latency spikes on the API usually precede client time-outs and failed requests.",
+     "expected_recovery": "5-15 min after scaling / throttling",
+     "confidence": {
+      "level": "High",
+      "value": 18.7,
+      "source": "statistical detector z-score"
+     },
+     "confidence_source": "z-score of p95_resp_time (statistical detector)"
+    },
+    {
+     "pattern": "network_connectivity",
+     "title": "Network / connectivity errors",
+     "action": "Check neutron agents / OVS on the compute node, keystone reachability and the management network; restart the affected agent if it is down.",
+     "why": "Services failed to talk to each other (e.g. keystone token validation returned 503). Network disconnection was one of the injected fault types in this lab.",
+     "expected_recovery": "5-20 min after the link / agent is restored",
+     "confidence": {
+      "level": "High",
+      "value": 18.7,
+      "source": "statistical detector z-score"
+     },
+     "confidence_source": "keyword match + detector score"
+    },
+    {
+     "pattern": "traffic_drop",
+     "title": "Traffic stopped / possible outage",
+     "action": "Check that the service process is up and reachable (systemctl status, health endpoint), then check its upstream dependencies (keystone, message queue, DB). Restart the service if it hangs.",
+     "why": "Log volume fell to less than half of its normal level within a minute - the service or its clients stopped working.",
+     "expected_recovery": "5-15 min after restart",
+     "confidence": {
+      "level": "High",
+      "value": 18.7,
+      "source": "statistical detector z-score"
+     },
+     "confidence_source": "negative z-score of log volume (statistical detector)"
+    }
+   ],
+   "confidence": {
+    "level": "High",
+    "value": 18.7,
+    "source": "statistical detector z-score"
+   },
+   "expected_impact": "1 VM(s) affected - slow or failed provisioning for users; API traffic stopped - users cannot create or manage VMs (outage)",
+   "contains_labelled_failure": false
+  },
+  {
+   "target": "INC-003",
+   "type": "incident",
+   "summary": "INC-003 (abnormal, 2017-05-14 21:42:43): 4 anomalies on nova-compute. Likely root cause: nova-compute - nova-compute is the only service with anomalies in this incident (first at 21:43:00, trigger: max_spawn_time). Recommended: Instance lifecycle failure / slow build -> Inspect the compute host that runs the VM: hypervisor (libvirt/qemu) health, image backend and disk I/O, host reachability. Migrate or rebuild the VM if it does not become ACTIVE; stop scheduling new VMs to the host until the step time is back to ~13 s.",
+   "root_cause": {
+    "service": "nova-compute",
+    "reason": "nova-compute is the only service with anomalies in this incident (first at 21:43:00, trigger: max_spawn_time)."
+   },
+   "evidence": {
+    "log_lines": [
+     "nova-api.log.2017-05-14_21:56:07 2017-05-14 21:42:42.378 25746 INFO nova.osapi_compute.wsgi.server [req-024c02d3-1971-4a96-bd92-a94de56beaa4 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:42:43.044 2931 INFO nova.virt.libvirt.driver [req-5b5b0c22-ccce-41fc-8438-ceb520b5a8c2 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4c35",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:43:27.498 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: a445709b-6ad0-40ec-8860-bec60b6ca0c2] VM Sta",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:43:33.762 2931 INFO nova.compute.manager [req-5b5b0c22-ccce-41fc-8438-ceb520b5a8c2 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4c35a9e ",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:43:02.193 2931 INFO nova.compute.resource_tracker [req-addc1839-2ed5-4778-b57e-5854eb7b8b09 - - - - -] Auditing locally available compute resources f",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:43:02.563 2931 INFO nova.compute.resource_tracker [req-addc1839-2ed5-4778-b57e-5854eb7b8b09 - - - - -] Final resource view: name=cp-1.slowvm1.tcloud-",
+     "nova-api.log.2017-05-14_21:56:07 2017-05-14 21:44:37.102 25746 INFO nova.osapi_compute.wsgi.server [req-3b5305dd-ffe9-4111-b600-b212ce163d13 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4"
+    ],
+    "metrics": [
+     "A0005 nova-compute max_gap_s = 44.45 vs baseline 13.76 (IF score 0.681)",
+     "A0006 nova-compute max_spawn_time = 50.72 vs baseline 19.94 (z 30.78)",
+     "A0007 nova-compute max_gap_s = 19.81 vs baseline 13.76 (IF score 0.665)",
+     "A0008 nova-compute max_gap_s = 25.22 vs baseline 13.76 (IF score 0.674)"
+    ],
+    "prediction": [
+     "VM a445709b: failure probability 0.91 (High), stall alert 34s before spawn finished",
+     "VM 1643649d: failure probability 0.91 (High), stall alert 15s before spawn finished",
+     "VM d7d68893: failure probability 0.42 (Medium), stall alert 10s before spawn finished"
+    ]
+   },
+   "recommended_actions": [
+    {
+     "pattern": "instance_lifecycle_delay",
+     "title": "Instance lifecycle failure / slow build",
+     "action": "Inspect the compute host that runs the VM: hypervisor (libvirt/qemu) health, image backend and disk I/O, host reachability. Migrate or rebuild the VM if it does not become ACTIVE; stop scheduling new VMs to the host until the step time is back to ~13 s.",
+     "why": "The VM's build (claim -> create image -> VM started -> network plugged -> active) took much longer than on normal runs. The stalled step is 'Creating image -> VM started' (normal ~13 s), i.e. the hypervisor/host side - consistent with the injected machine, disk or network faults.",
+     "expected_recovery": "2-10 min (rebuild / migrate the VM)",
+     "confidence": {
+      "level": "High",
+      "value": 0.911,
+      "source": "RandomForest failure probability"
+     },
+     "confidence_source": "IsolationForest score / RandomForest failure probability"
+    }
+   ],
+   "confidence": {
+    "level": "High",
+    "value": 0.911,
+    "source": "RandomForest failure probability"
+   },
+   "expected_impact": "3 VM(s) affected - slow or failed provisioning for users; callers of nova-compute (nova-scheduler) see slow or failed requests",
+   "contains_labelled_failure": true
+  },
+  {
+   "target": "INC-001",
+   "type": "incident",
+   "summary": "INC-001 (abnormal, 2017-05-14 21:07:37): 3 anomalies on nova-compute. Likely root cause: nova-compute - nova-compute is the only service with anomalies in this incident (first at 21:08:00, trigger: max_spawn_time). Recommended: Instance lifecycle failure / slow build -> Inspect the compute host that runs the VM: hypervisor (libvirt/qemu) health, image backend and disk I/O, host reachability. Migrate or rebuild the VM if it does not become ACTIVE; stop scheduling new VMs to the host until the step time is back to ~13 s.",
+   "root_cause": {
+    "service": "nova-compute",
+    "reason": "nova-compute is the only service with anomalies in this incident (first at 21:08:00, trigger: max_spawn_time)."
+   },
+   "evidence": {
+    "log_lines": [
+     "nova-api.log.2017-05-14_21:27:04 2017-05-14 21:07:37.372 25746 INFO nova.osapi_compute.wsgi.server [req-208eff6b-ef32-420e-b22d-8943e1e71fee 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4",
+     "nova-compute.log.2017-05-14_21:27:09 2017-05-14 21:07:37.924 2931 INFO nova.virt.libvirt.driver [req-d6143bd4-9784-4e95-a0c8-83fba00530b6 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4c35",
+     "nova-compute.log.2017-05-14_21:27:09 2017-05-14 21:08:12.571 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: 544fd51c-4edc-4780-baae-ba1d80a0acfc] VM Sta",
+     "nova-compute.log.2017-05-14_21:27:09 2017-05-14 21:08:19.736 2931 INFO nova.compute.manager [req-d6143bd4-9784-4e95-a0c8-83fba00530b6 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4c35a9e ",
+     "nova-compute.log.2017-05-14_21:27:09 2017-05-14 21:08:10.227 2931 INFO nova.virt.libvirt.imagecache [req-addc1839-2ed5-4778-b57e-5854eb7b8b09 - - - - -] image 0673dd71-34c5-4fbb-86c4-40623fbe45b4 at (",
+     "nova-compute.log.2017-05-14_21:27:09 2017-05-14 21:08:10.421 2931 INFO nova.virt.libvirt.imagecache [req-addc1839-2ed5-4778-b57e-5854eb7b8b09 - - - - -] Active base files: /var/lib/nova/instances/_bas",
+     "nova-api.log.2017-05-14_21:27:04 2017-05-14 21:08:40.990 25746 INFO nova.osapi_compute.wsgi.server [req-f7e513c6-d73e-4ad4-a955-af35a0ba322b 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4"
+    ],
+    "metrics": [
+     "A0001 nova-compute max_gap_s = 34.65 vs baseline 13.76 (IF score 0.723)",
+     "A0002 nova-compute max_spawn_time = 41.81 vs baseline 19.90 (z 21.91)",
+     "A0003 nova-compute max_gap_s = 22.44 vs baseline 13.76 (IF score 0.678)"
+    ],
+    "prediction": [
+     "VM ae651dff: failure probability 0.96 (High), stall alert 13s before spawn finished",
+     "VM 544fd51c: failure probability 0.91 (High), stall alert 26s before spawn finished"
+    ]
+   },
+   "recommended_actions": [
+    {
+     "pattern": "instance_lifecycle_delay",
+     "title": "Instance lifecycle failure / slow build",
+     "action": "Inspect the compute host that runs the VM: hypervisor (libvirt/qemu) health, image backend and disk I/O, host reachability. Migrate or rebuild the VM if it does not become ACTIVE; stop scheduling new VMs to the host until the step time is back to ~13 s.",
+     "why": "The VM's build (claim -> create image -> VM started -> network plugged -> active) took much longer than on normal runs. The stalled step is 'Creating image -> VM started' (normal ~13 s), i.e. the hypervisor/host side - consistent with the injected machine, disk or network faults.",
+     "expected_recovery": "2-10 min (rebuild / migrate the VM)",
+     "confidence": {
+      "level": "High",
+      "value": 0.956,
+      "source": "RandomForest failure probability"
+     },
+     "confidence_source": "IsolationForest score / RandomForest failure probability"
+    }
+   ],
+   "confidence": {
+    "level": "High",
+    "value": 0.956,
+    "source": "RandomForest failure probability"
+   },
+   "expected_impact": "2 VM(s) affected - slow or failed provisioning for users; callers of nova-compute (nova-scheduler) see slow or failed requests",
+   "contains_labelled_failure": true
+  },
+  {
+   "target": "INC-021",
+   "type": "incident",
+   "summary": "INC-021 (normal2, 2017-05-17 00:15:00): 2 anomalies on nova-compute. Likely root cause: nova-compute - nova-compute is the only service with anomalies in this incident (first at 00:15:00, trigger: error_count). Recommended: Disk / resource problem -> Check free disk on /var/lib/nova/instances and _base image cache; clean orphaned base images; check RAM/disk claims against limits.",
+   "root_cause": {
+    "service": "nova-compute",
+    "reason": "nova-compute is the only service with anomalies in this incident (first at 00:15:00, trigger: error_count)."
+   },
+   "evidence": {
+    "log_lines": [
+     "00:15:06.352 nova-compute ERROR Error during ComputeManager._run_image_cache_manager_pass",
+     "00:15:06.352 nova-compute ERROR ",
+     "00:15:06.352 nova-compute ERROR Stderr: u\"qemu-img: Could not open '/var/lib/nova/instances/6fc3fd6d-f9fa-4daf-8199-70b455b4ac58/disk': Could not open '/var/lib/nova/instances/6fc3fd6d-f9fa-4d",
+     "00:15:06.352 nova-compute ERROR Stdout: u''",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-17 00:15:06.352 2931 ERROR oslo_service.periodic_task [req-addc1839-2ed5-4778-b57e-5854eb7b8b09 - - - - -] Error during ComputeManager._run_image_cache_m",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-17 00:15:06.352 2931 ERROR oslo_service.periodic_task Traceback (most recent call last):",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-17 00:15:06.352 2931 ERROR oslo_service.periodic_task   File \"/usr/lib/python2.7/dist-packages/oslo_service/periodic_task.py\", line 220, in run_periodic_"
+    ],
+    "metrics": [
+     "A0031 nova-compute error_count = 24.00 vs baseline 0.00 (z 24.0)",
+     "A0032 nova-compute mean_gap_s = 1.74 vs baseline 1.62 (IF score 0.651)"
+    ],
+    "prediction": [
+     "VM e8747dea: failure probability 0.05 (Low)"
+    ]
+   },
+   "recommended_actions": [
+    {
+     "pattern": "disk_resource",
+     "title": "Disk / resource problem",
+     "action": "Check free disk on /var/lib/nova/instances and _base image cache; clean orphaned base images; check RAM/disk claims against limits.",
+     "why": "The compute node reported disk-image or resource errors. Disk-full was one of the injected faults; image-cache errors are an early sign.",
+     "expected_recovery": "15-30 min (cleanup / add storage)",
+     "confidence": {
+      "level": "High",
+      "value": 24.0,
+      "source": "statistical detector z-score"
+     },
+     "confidence_source": "keyword match + detector score"
+    },
+    {
+     "pattern": "instance_lifecycle_delay",
+     "title": "Instance lifecycle failure / slow build",
+     "action": "Inspect the compute host that runs the VM: hypervisor (libvirt/qemu) health, image backend and disk I/O, host reachability. Migrate or rebuild the VM if it does not become ACTIVE; stop scheduling new VMs to the host until the step time is back to ~13 s.",
+     "why": "The VM's build (claim -> create image -> VM started -> network plugged -> active) took much longer than on normal runs. The stalled step is 'Creating image -> VM started' (normal ~13 s), i.e. the hypervisor/host side - consistent with the injected machine, disk or network faults.",
+     "expected_recovery": "2-10 min (rebuild / migrate the VM)",
+     "confidence": {
+      "level": "High",
+      "value": 24.0,
+      "source": "statistical detector z-score"
+     },
+     "confidence_source": "IsolationForest score / RandomForest failure probability"
+    }
+   ],
+   "confidence": {
+    "level": "High",
+    "value": 24.0,
+    "source": "statistical detector z-score"
+   },
+   "expected_impact": "1 VM(s) affected - slow or failed provisioning for users; callers of nova-compute (nova-scheduler) see slow or failed requests; periodic compute task failing; unmanaged disk/image cache may fill the host over time",
+   "contains_labelled_failure": false
+  },
+  {
+   "target": "INC-005",
+   "type": "incident",
+   "summary": "INC-005 (normal1, 2017-05-16 03:19:00): 1 anomaly on nova-compute. Likely root cause: nova-compute - nova-compute is the only service with anomalies in this incident (first at 03:19:00, trigger: error_count). Recommended: Disk / resource problem -> Check free disk on /var/lib/nova/instances and _base image cache; clean orphaned base images; check RAM/disk claims against limits.",
+   "root_cause": {
+    "service": "nova-compute",
+    "reason": "nova-compute is the only service with anomalies in this incident (first at 03:19:00, trigger: error_count)."
+   },
+   "evidence": {
+    "log_lines": [
+     "03:19:45.356 nova-compute ERROR Error during ComputeManager._run_image_cache_manager_pass",
+     "03:19:45.356 nova-compute ERROR Traceback (most recent call last):",
+     "03:19:45.356 nova-compute ERROR   File \"/usr/lib/python2.7/dist-packages/oslo_service/periodic_task.py\", line 220, in run_periodic_tasks",
+     "03:19:45.356 nova-compute ERROR     task(self, context)",
+     "nova-compute.log.1.2017-05-16_13:55:31 2017-05-16 03:19:45.356 2931 ERROR oslo_service.periodic_task [req-addc1839-2ed5-4778-b57e-5854eb7b8b09 - - - - -] Error during ComputeManager._run_image_cache_m",
+     "nova-compute.log.1.2017-05-16_13:55:31 2017-05-16 03:19:45.356 2931 ERROR oslo_service.periodic_task Traceback (most recent call last):",
+     "nova-compute.log.1.2017-05-16_13:55:31 2017-05-16 03:19:45.356 2931 ERROR oslo_service.periodic_task   File \"/usr/lib/python2.7/dist-packages/oslo_service/periodic_task.py\", line 220, in run_periodic_"
+    ],
+    "metrics": [
+     "A0011 nova-compute error_count = 24.00 vs baseline 0.00 (z 24.0)"
+    ],
+    "prediction": []
+   },
+   "recommended_actions": [
+    {
+     "pattern": "disk_resource",
+     "title": "Disk / resource problem",
+     "action": "Check free disk on /var/lib/nova/instances and _base image cache; clean orphaned base images; check RAM/disk claims against limits.",
+     "why": "The compute node reported disk-image or resource errors. Disk-full was one of the injected faults; image-cache errors are an early sign.",
+     "expected_recovery": "15-30 min (cleanup / add storage)",
+     "confidence": {
+      "level": "High",
+      "value": 24.0,
+      "source": "statistical detector z-score"
+     },
+     "confidence_source": "keyword match + detector score"
+    }
+   ],
+   "confidence": {
+    "level": "High",
+    "value": 24.0,
+    "source": "statistical detector z-score"
+   },
+   "expected_impact": "callers of nova-compute (nova-scheduler) see slow or failed requests; periodic compute task failing; unmanaged disk/image cache may fill the host over time",
+   "contains_labelled_failure": false
+  },
+  {
+   "target": "INC-006",
+   "type": "incident",
+   "summary": "INC-006 (normal1, 2017-05-16 06:25:00): 1 anomaly on nova-api. Likely root cause: nova-api - nova-api is the only service with anomalies in this incident (first at 06:25:00, trigger: error_rate). Recommended: Network / connectivity errors -> Check neutron agents / OVS on the compute node, keystone reachability and the management network; restart the affected agent if it is down.",
+   "root_cause": {
+    "service": "nova-api",
+    "reason": "nova-api is the only service with anomalies in this incident (first at 06:25:00, trigger: error_rate)."
+   },
+   "evidence": {
+    "log_lines": [
+     "06:25:02.867 nova-api ERROR Bad response code while validating token: 503",
+     "06:25:02.869 nova-api CRITICAL Unable to validate token: Failed to fetch token data from identity server",
+     "nova-api.log.1.2017-05-16_13:53:08 2017-05-16 06:25:02.867 25746 ERROR keystonemiddleware.auth_token [req-1cc7d50c-25a2-46b0-a668-9c00f589160c 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335",
+     "nova-api.log.1.2017-05-16_13:53:08 2017-05-16 06:25:02.869 25746 CRITICAL keystonemiddleware.auth_token [req-1cc7d50c-25a2-46b0-a668-9c00f589160c 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9",
+     "nova-api.log.1.2017-05-16_13:53:08 2017-05-16 06:25:02.868 25746 WARNING keystonemiddleware.auth_token [req-1cc7d50c-25a2-46b0-a668-9c00f589160c 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed93"
+    ],
+    "metrics": [
+     "A0012 nova-api error_rate = 0.29 vs baseline 0.00 (z 14.29)"
+    ],
+    "prediction": []
+   },
+   "recommended_actions": [
+    {
+     "pattern": "network_connectivity",
+     "title": "Network / connectivity errors",
+     "action": "Check neutron agents / OVS on the compute node, keystone reachability and the management network; restart the affected agent if it is down.",
+     "why": "Services failed to talk to each other (e.g. keystone token validation returned 503). Network disconnection was one of the injected fault types in this lab.",
+     "expected_recovery": "5-20 min after the link / agent is restored",
+     "confidence": {
+      "level": "High",
+      "value": 14.3,
+      "source": "statistical detector z-score"
+     },
+     "confidence_source": "keyword match + detector score"
+    }
+   ],
+   "confidence": {
+    "level": "High",
+    "value": 14.3,
+    "source": "statistical detector z-score"
+   },
+   "expected_impact": "degraded nova-api",
+   "contains_labelled_failure": false
+  },
+  {
+   "target": "INC-008",
+   "type": "incident",
+   "summary": "INC-008 (normal2, 2017-05-16 16:30:00): 1 anomaly on nova-compute. Likely root cause: nova-compute - nova-compute is the only service with anomalies in this incident (first at 16:30:00, trigger: error_count). Recommended: Disk / resource problem -> Check free disk on /var/lib/nova/instances and _base image cache; clean orphaned base images; check RAM/disk claims against limits.",
+   "root_cause": {
+    "service": "nova-compute",
+    "reason": "nova-compute is the only service with anomalies in this incident (first at 16:30:00, trigger: error_count)."
+   },
+   "evidence": {
+    "log_lines": [
+     "16:30:35.360 nova-compute ERROR Error during ComputeManager._run_image_cache_manager_pass",
+     "16:30:35.360 nova-compute ERROR Traceback (most recent call last):",
+     "16:30:35.360 nova-compute ERROR   File \"/usr/lib/python2.7/dist-packages/oslo_service/periodic_task.py\", line 220, in run_periodic_tasks",
+     "16:30:35.360 nova-compute ERROR     task(self, context)",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-16 16:30:35.360 2931 ERROR oslo_service.periodic_task [req-addc1839-2ed5-4778-b57e-5854eb7b8b09 - - - - -] Error during ComputeManager._run_image_cache_m",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-16 16:30:35.360 2931 ERROR oslo_service.periodic_task Traceback (most recent call last):",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-16 16:30:35.360 2931 ERROR oslo_service.periodic_task   File \"/usr/lib/python2.7/dist-packages/oslo_service/periodic_task.py\", line 220, in run_periodic_"
+    ],
+    "metrics": [
+     "A0014 nova-compute error_count = 24.00 vs baseline 0.00 (z 24.0)"
+    ],
+    "prediction": []
+   },
+   "recommended_actions": [
+    {
+     "pattern": "disk_resource",
+     "title": "Disk / resource problem",
+     "action": "Check free disk on /var/lib/nova/instances and _base image cache; clean orphaned base images; check RAM/disk claims against limits.",
+     "why": "The compute node reported disk-image or resource errors. Disk-full was one of the injected faults; image-cache errors are an early sign.",
+     "expected_recovery": "15-30 min (cleanup / add storage)",
+     "confidence": {
+      "level": "High",
+      "value": 24.0,
+      "source": "statistical detector z-score"
+     },
+     "confidence_source": "keyword match + detector score"
+    }
+   ],
+   "confidence": {
+    "level": "High",
+    "value": 24.0,
+    "source": "statistical detector z-score"
+   },
+   "expected_impact": "callers of nova-compute (nova-scheduler) see slow or failed requests; periodic compute task failing; unmanaged disk/image cache may fill the host over time",
+   "contains_labelled_failure": false
+  },
+  {
+   "target": "INC-012",
+   "type": "incident",
+   "summary": "INC-012 (normal2, 2017-05-16 17:41:00): 1 anomaly on nova-compute. Likely root cause: nova-compute - nova-compute is the only service with anomalies in this incident (first at 17:41:00, trigger: error_count). Recommended: Disk / resource problem -> Check free disk on /var/lib/nova/instances and _base image cache; clean orphaned base images; check RAM/disk claims against limits.",
+   "root_cause": {
+    "service": "nova-compute",
+    "reason": "nova-compute is the only service with anomalies in this incident (first at 17:41:00, trigger: error_count)."
+   },
+   "evidence": {
+    "log_lines": [
+     "17:41:20.577 nova-compute ERROR Error during ComputeManager._run_image_cache_manager_pass",
+     "17:41:20.577 nova-compute ERROR Traceback (most recent call last):",
+     "17:41:20.577 nova-compute ERROR   File \"/usr/lib/python2.7/dist-packages/oslo_service/periodic_task.py\", line 220, in run_periodic_tasks",
+     "17:41:20.577 nova-compute ERROR     task(self, context)",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-16 17:41:20.577 2931 ERROR oslo_service.periodic_task [req-addc1839-2ed5-4778-b57e-5854eb7b8b09 - - - - -] Error during ComputeManager._run_image_cache_m",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-16 17:41:20.577 2931 ERROR oslo_service.periodic_task Traceback (most recent call last):",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-16 17:41:20.577 2931 ERROR oslo_service.periodic_task   File \"/usr/lib/python2.7/dist-packages/oslo_service/periodic_task.py\", line 220, in run_periodic_"
+    ],
+    "metrics": [
+     "A0019 nova-compute error_count = 24.00 vs baseline 0.00 (z 24.0)"
+    ],
+    "prediction": []
+   },
+   "recommended_actions": [
+    {
+     "pattern": "disk_resource",
+     "title": "Disk / resource problem",
+     "action": "Check free disk on /var/lib/nova/instances and _base image cache; clean orphaned base images; check RAM/disk claims against limits.",
+     "why": "The compute node reported disk-image or resource errors. Disk-full was one of the injected faults; image-cache errors are an early sign.",
+     "expected_recovery": "15-30 min (cleanup / add storage)",
+     "confidence": {
+      "level": "High",
+      "value": 24.0,
+      "source": "statistical detector z-score"
+     },
+     "confidence_source": "keyword match + detector score"
+    }
+   ],
+   "confidence": {
+    "level": "High",
+    "value": 24.0,
+    "source": "statistical detector z-score"
+   },
+   "expected_impact": "callers of nova-compute (nova-scheduler) see slow or failed requests; periodic compute task failing; unmanaged disk/image cache may fill the host over time",
+   "contains_labelled_failure": false
+  },
+  {
+   "target": "INC-015",
+   "type": "incident",
+   "summary": "INC-015 (normal2, 2017-05-16 19:33:00): 1 anomaly on nova-compute. Likely root cause: nova-compute - nova-compute is the only service with anomalies in this incident (first at 19:33:00, trigger: error_count). Recommended: Disk / resource problem -> Check free disk on /var/lib/nova/instances and _base image cache; clean orphaned base images; check RAM/disk claims against limits.",
+   "root_cause": {
+    "service": "nova-compute",
+    "reason": "nova-compute is the only service with anomalies in this incident (first at 19:33:00, trigger: error_count)."
+   },
+   "evidence": {
+    "log_lines": [
+     "19:33:00.935 nova-compute ERROR Error during ComputeManager._run_image_cache_manager_pass",
+     "19:33:00.935 nova-compute ERROR Traceback (most recent call last):",
+     "19:33:00.935 nova-compute ERROR   File \"/usr/lib/python2.7/dist-packages/oslo_service/periodic_task.py\", line 220, in run_periodic_tasks",
+     "19:33:00.935 nova-compute ERROR     task(self, context)",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-16 19:33:00.935 2931 ERROR oslo_service.periodic_task [req-addc1839-2ed5-4778-b57e-5854eb7b8b09 - - - - -] Error during ComputeManager._run_image_cache_m",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-16 19:33:00.935 2931 ERROR oslo_service.periodic_task Traceback (most recent call last):",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-16 19:33:00.935 2931 ERROR oslo_service.periodic_task   File \"/usr/lib/python2.7/dist-packages/oslo_service/periodic_task.py\", line 220, in run_periodic_"
+    ],
+    "metrics": [
+     "A0024 nova-compute error_count = 24.00 vs baseline 0.00 (z 24.0)"
+    ],
+    "prediction": []
+   },
+   "recommended_actions": [
+    {
+     "pattern": "disk_resource",
+     "title": "Disk / resource problem",
+     "action": "Check free disk on /var/lib/nova/instances and _base image cache; clean orphaned base images; check RAM/disk claims against limits.",
+     "why": "The compute node reported disk-image or resource errors. Disk-full was one of the injected faults; image-cache errors are an early sign.",
+     "expected_recovery": "15-30 min (cleanup / add storage)",
+     "confidence": {
+      "level": "High",
+      "value": 24.0,
+      "source": "statistical detector z-score"
+     },
+     "confidence_source": "keyword match + detector score"
+    }
+   ],
+   "confidence": {
+    "level": "High",
+    "value": 24.0,
+    "source": "statistical detector z-score"
+   },
+   "expected_impact": "callers of nova-compute (nova-scheduler) see slow or failed requests; periodic compute task failing; unmanaged disk/image cache may fill the host over time",
+   "contains_labelled_failure": false
+  },
+  {
+   "target": "INC-017",
+   "type": "incident",
+   "summary": "INC-017 (normal2, 2017-05-16 20:31:00): 1 anomaly on nova-compute. Likely root cause: nova-compute - nova-compute is the only service with anomalies in this incident (first at 20:31:00, trigger: error_count). Recommended: Disk / resource problem -> Check free disk on /var/lib/nova/instances and _base image cache; clean orphaned base images; check RAM/disk claims against limits.",
+   "root_cause": {
+    "service": "nova-compute",
+    "reason": "nova-compute is the only service with anomalies in this incident (first at 20:31:00, trigger: error_count)."
+   },
+   "evidence": {
+    "log_lines": [
+     "20:31:45.820 nova-compute ERROR Error during ComputeManager._run_image_cache_manager_pass",
+     "20:31:45.820 nova-compute ERROR Traceback (most recent call last):",
+     "20:31:45.820 nova-compute ERROR   File \"/usr/lib/python2.7/dist-packages/oslo_service/periodic_task.py\", line 220, in run_periodic_tasks",
+     "20:31:45.820 nova-compute ERROR     task(self, context)",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-16 20:31:45.820 2931 ERROR oslo_service.periodic_task [req-addc1839-2ed5-4778-b57e-5854eb7b8b09 - - - - -] Error during ComputeManager._run_image_cache_m",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-16 20:31:45.820 2931 ERROR oslo_service.periodic_task Traceback (most recent call last):",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-16 20:31:45.820 2931 ERROR oslo_service.periodic_task   File \"/usr/lib/python2.7/dist-packages/oslo_service/periodic_task.py\", line 220, in run_periodic_"
+    ],
+    "metrics": [
+     "A0026 nova-compute error_count = 24.00 vs baseline 0.00 (z 24.0)"
+    ],
+    "prediction": []
+   },
+   "recommended_actions": [
+    {
+     "pattern": "disk_resource",
+     "title": "Disk / resource problem",
+     "action": "Check free disk on /var/lib/nova/instances and _base image cache; clean orphaned base images; check RAM/disk claims against limits.",
+     "why": "The compute node reported disk-image or resource errors. Disk-full was one of the injected faults; image-cache errors are an early sign.",
+     "expected_recovery": "15-30 min (cleanup / add storage)",
+     "confidence": {
+      "level": "High",
+      "value": 24.0,
+      "source": "statistical detector z-score"
+     },
+     "confidence_source": "keyword match + detector score"
+    }
+   ],
+   "confidence": {
+    "level": "High",
+    "value": 24.0,
+    "source": "statistical detector z-score"
+   },
+   "expected_impact": "callers of nova-compute (nova-scheduler) see slow or failed requests; periodic compute task failing; unmanaged disk/image cache may fill the host over time",
+   "contains_labelled_failure": false
+  },
+  {
+   "target": "INC-018",
+   "type": "incident",
+   "summary": "INC-018 (normal2, 2017-05-16 22:16:00): 1 anomaly on nova-compute. Likely root cause: nova-compute - nova-compute is the only service with anomalies in this incident (first at 22:16:00, trigger: error_count). Recommended: Disk / resource problem -> Check free disk on /var/lib/nova/instances and _base image cache; clean orphaned base images; check RAM/disk claims against limits.",
+   "root_cause": {
+    "service": "nova-compute",
+    "reason": "nova-compute is the only service with anomalies in this incident (first at 22:16:00, trigger: error_count)."
+   },
+   "evidence": {
+    "log_lines": [
+     "22:16:50.825 nova-compute ERROR Error during ComputeManager._run_image_cache_manager_pass",
+     "22:16:50.825 nova-compute ERROR Traceback (most recent call last):",
+     "22:16:50.825 nova-compute ERROR   File \"/usr/lib/python2.7/dist-packages/oslo_service/periodic_task.py\", line 220, in run_periodic_tasks",
+     "22:16:50.825 nova-compute ERROR     task(self, context)",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-16 22:16:50.825 2931 ERROR oslo_service.periodic_task [req-addc1839-2ed5-4778-b57e-5854eb7b8b09 - - - - -] Error during ComputeManager._run_image_cache_m",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-16 22:16:50.825 2931 ERROR oslo_service.periodic_task Traceback (most recent call last):",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-16 22:16:50.825 2931 ERROR oslo_service.periodic_task   File \"/usr/lib/python2.7/dist-packages/oslo_service/periodic_task.py\", line 220, in run_periodic_"
+    ],
+    "metrics": [
+     "A0027 nova-compute error_count = 24.00 vs baseline 0.00 (z 24.0)"
+    ],
+    "prediction": []
+   },
+   "recommended_actions": [
+    {
+     "pattern": "disk_resource",
+     "title": "Disk / resource problem",
+     "action": "Check free disk on /var/lib/nova/instances and _base image cache; clean orphaned base images; check RAM/disk claims against limits.",
+     "why": "The compute node reported disk-image or resource errors. Disk-full was one of the injected faults; image-cache errors are an early sign.",
+     "expected_recovery": "15-30 min (cleanup / add storage)",
+     "confidence": {
+      "level": "High",
+      "value": 24.0,
+      "source": "statistical detector z-score"
+     },
+     "confidence_source": "keyword match + detector score"
+    }
+   ],
+   "confidence": {
+    "level": "High",
+    "value": 24.0,
+    "source": "statistical detector z-score"
+   },
+   "expected_impact": "callers of nova-compute (nova-scheduler) see slow or failed requests; periodic compute task failing; unmanaged disk/image cache may fill the host over time",
+   "contains_labelled_failure": false
+  },
+  {
+   "target": "INC-029",
+   "type": "incident",
+   "summary": "INC-029 (normal2, 2017-05-17 05:24:00): 1 anomaly on nova-compute. Likely root cause: nova-compute - nova-compute is the only service with anomalies in this incident (first at 05:24:00, trigger: error_count). Recommended: Disk / resource problem -> Check free disk on /var/lib/nova/instances and _base image cache; clean orphaned base images; check RAM/disk claims against limits.",
+   "root_cause": {
+    "service": "nova-compute",
+    "reason": "nova-compute is the only service with anomalies in this incident (first at 05:24:00, trigger: error_count)."
+   },
+   "evidence": {
+    "log_lines": [
+     "05:24:15.342 nova-compute ERROR Error during ComputeManager._run_image_cache_manager_pass",
+     "05:24:15.342 nova-compute ERROR Traceback (most recent call last):",
+     "05:24:15.342 nova-compute ERROR   File \"/usr/lib/python2.7/dist-packages/oslo_service/periodic_task.py\", line 220, in run_periodic_tasks",
+     "05:24:15.342 nova-compute ERROR     task(self, context)",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-17 05:24:15.342 2931 ERROR oslo_service.periodic_task [req-addc1839-2ed5-4778-b57e-5854eb7b8b09 - - - - -] Error during ComputeManager._run_image_cache_m",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-17 05:24:15.342 2931 ERROR oslo_service.periodic_task Traceback (most recent call last):",
+     "nova-compute.log.1.2017-05-17_12:02:35 2017-05-17 05:24:15.342 2931 ERROR oslo_service.periodic_task   File \"/usr/lib/python2.7/dist-packages/oslo_service/periodic_task.py\", line 220, in run_periodic_"
+    ],
+    "metrics": [
+     "A0043 nova-compute error_count = 24.00 vs baseline 0.00 (z 24.0)"
+    ],
+    "prediction": []
+   },
+   "recommended_actions": [
+    {
+     "pattern": "disk_resource",
+     "title": "Disk / resource problem",
+     "action": "Check free disk on /var/lib/nova/instances and _base image cache; clean orphaned base images; check RAM/disk claims against limits.",
+     "why": "The compute node reported disk-image or resource errors. Disk-full was one of the injected faults; image-cache errors are an early sign.",
+     "expected_recovery": "15-30 min (cleanup / add storage)",
+     "confidence": {
+      "level": "High",
+      "value": 24.0,
+      "source": "statistical detector z-score"
+     },
+     "confidence_source": "keyword match + detector score"
+    }
+   ],
+   "confidence": {
+    "level": "High",
+    "value": 24.0,
+    "source": "statistical detector z-score"
+   },
+   "expected_impact": "callers of nova-compute (nova-scheduler) see slow or failed requests; periodic compute task failing; unmanaged disk/image cache may fill the host over time",
+   "contains_labelled_failure": false
+  }
+ ],
+ "instances": [
+  {
+   "target": "ae651dff-c7ad-43d6-ac96-bbcd820ccca8",
+   "type": "instance",
+   "summary": "VM ae651dff (abnormal): failure probability 0.96 -> High risk. Main signals: max_gap_s=22.4 (normal 13.1); mean_gap_s=2.3 (normal 1.6); duration_s=30.2 (normal 20.4). 'Creating image -> VM started' took 22.4s (normal ~13s). The stall watchdog fired 13s before the spawn finished.",
+   "root_cause": {
+    "service": "nova-compute",
+    "reason": "VM build stalled on the compute host: 'Creating image -> VM started' took 22.4s (normal ~13s)."
+   },
+   "evidence": {
+    "log_lines": [
+     "nova-api.log.2017-05-14_21:27:04 2017-05-14 21:08:40.990 25746 INFO nova.osapi_compute.wsgi.server [req-f7e513c6-d73e-4ad4-a955-af35a0ba322b 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4",
+     "nova-compute.log.2017-05-14_21:27:09 2017-05-14 21:08:41.622 2931 INFO nova.virt.libvirt.driver [req-16d20912-7091-4f34-98c5-c48af9cfb809 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4c35",
+     "nova-compute.log.2017-05-14_21:27:09 2017-05-14 21:09:04.066 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: ae651dff-c7ad-43d6-ac96-bbcd820ccca8] VM Sta",
+     "nova-compute.log.2017-05-14_21:27:09 2017-05-14 21:09:04.145 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: ae651dff-c7ad-43d6-ac96-bbcd820ccca8] VM Pau",
+     "nova-compute.log.2017-05-14_21:27:09 2017-05-14 21:09:04.268 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: ae651dff-c7ad-43d6-ac96-bbcd820ccca8] During"
+    ],
+    "metrics": [
+     "max_gap_s=22.4 (normal 13.1); mean_gap_s=2.3 (normal 1.6); duration_s=30.2 (normal 20.4)"
+    ],
+    "prediction": [
+     "failure probability 0.96 (baseline logistic regression 0.98)"
+    ]
+   },
+   "recommended_actions": [
+    {
+     "pattern": "instance_lifecycle_delay",
+     "title": "Instance lifecycle failure / slow build",
+     "action": "Inspect the compute host that runs the VM: hypervisor (libvirt/qemu) health, image backend and disk I/O, host reachability. Migrate or rebuild the VM if it does not become ACTIVE; stop scheduling new VMs to the host until the step time is back to ~13 s.",
+     "why": "The VM's build (claim -> create image -> VM started -> network plugged -> active) took much longer than on normal runs. The stalled step is 'Creating image -> VM started' (normal ~13 s), i.e. the hypervisor/host side - consistent with the injected machine, disk or network faults.",
+     "expected_recovery": "2-10 min (rebuild / migrate the VM)",
+     "confidence": {
+      "level": "High",
+      "value": 0.956,
+      "source": "RandomForest failure probability"
+     },
+     "confidence_source": "IsolationForest score / RandomForest failure probability"
+    }
+   ],
+   "confidence": {
+    "level": "High",
+    "value": 0.956,
+    "source": "RandomForest failure probability"
+   },
+   "expected_impact": "VM provisioning delayed; user may time out waiting for ACTIVE",
+   "incident": "INC-001",
+   "label": 1
+  },
+  {
+   "target": "a445709b-6ad0-40ec-8860-bec60b6ca0c2",
+   "type": "instance",
+   "summary": "VM a445709b (abnormal): failure probability 0.91 -> High risk. Main signals: max_gap_s=44.5 (normal 13.1); mean_gap_s=4.0 (normal 1.6); duration_s=51.4 (normal 20.4). 'Creating image -> VM started' took 44.5s (normal ~13s). The stall watchdog fired 34s before the spawn finished.",
+   "root_cause": {
+    "service": "nova-compute",
+    "reason": "VM build stalled on the compute host: 'Creating image -> VM started' took 44.5s (normal ~13s)."
+   },
+   "evidence": {
+    "log_lines": [
+     "nova-api.log.2017-05-14_21:56:07 2017-05-14 21:42:42.378 25746 INFO nova.osapi_compute.wsgi.server [req-024c02d3-1971-4a96-bd92-a94de56beaa4 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:42:43.044 2931 INFO nova.virt.libvirt.driver [req-5b5b0c22-ccce-41fc-8438-ceb520b5a8c2 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4c35",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:43:27.498 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: a445709b-6ad0-40ec-8860-bec60b6ca0c2] VM Sta",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:43:27.561 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: a445709b-6ad0-40ec-8860-bec60b6ca0c2] VM Pau",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:43:27.679 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: a445709b-6ad0-40ec-8860-bec60b6ca0c2] During",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:43:33.762 2931 INFO nova.compute.manager [req-5b5b0c22-ccce-41fc-8438-ceb520b5a8c2 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4c35a9e "
+    ],
+    "metrics": [
+     "max_gap_s=44.5 (normal 13.1); mean_gap_s=4.0 (normal 1.6); duration_s=51.4 (normal 20.4)"
+    ],
+    "prediction": [
+     "failure probability 0.91 (baseline logistic regression 1.00)"
+    ]
+   },
+   "recommended_actions": [
+    {
+     "pattern": "instance_lifecycle_delay",
+     "title": "Instance lifecycle failure / slow build",
+     "action": "Inspect the compute host that runs the VM: hypervisor (libvirt/qemu) health, image backend and disk I/O, host reachability. Migrate or rebuild the VM if it does not become ACTIVE; stop scheduling new VMs to the host until the step time is back to ~13 s.",
+     "why": "The VM's build (claim -> create image -> VM started -> network plugged -> active) took much longer than on normal runs. The stalled step is 'Creating image -> VM started' (normal ~13 s), i.e. the hypervisor/host side - consistent with the injected machine, disk or network faults.",
+     "expected_recovery": "2-10 min (rebuild / migrate the VM)",
+     "confidence": {
+      "level": "High",
+      "value": 0.911,
+      "source": "RandomForest failure probability"
+     },
+     "confidence_source": "IsolationForest score / RandomForest failure probability"
+    }
+   ],
+   "confidence": {
+    "level": "High",
+    "value": 0.911,
+    "source": "RandomForest failure probability"
+   },
+   "expected_impact": "VM provisioning delayed; user may time out waiting for ACTIVE",
+   "incident": "INC-003",
+   "label": 1
+  },
+  {
+   "target": "1643649d-2f42-4303-bfcd-7798baec19f9",
+   "type": "instance",
+   "summary": "VM 1643649d (abnormal): failure probability 0.91 -> High risk. Main signals: max_gap_s=25.2 (normal 13.1); mean_gap_s=2.5 (normal 1.6); duration_s=31.9 (normal 20.4). 'Creating image -> VM started' took 25.2s (normal ~13s). The stall watchdog fired 15s before the spawn finished.",
+   "root_cause": {
+    "service": "nova-compute",
+    "reason": "VM build stalled on the compute host: 'Creating image -> VM started' took 25.2s (normal ~13s)."
+   },
+   "evidence": {
+    "log_lines": [
+     "nova-api.log.2017-05-14_21:56:07 2017-05-14 21:46:48.858 25746 INFO nova.osapi_compute.wsgi.server [req-d756f36f-1987-4168-8449-2f2a63cb37d1 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:46:49.328 2931 INFO nova.virt.libvirt.driver [req-1f32a51e-24e0-4848-9e29-14127a9a6d9a 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4c35",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:47:14.545 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: 1643649d-2f42-4303-bfcd-7798baec19f9] VM Sta",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:47:14.603 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: 1643649d-2f42-4303-bfcd-7798baec19f9] VM Pau",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:47:14.721 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: 1643649d-2f42-4303-bfcd-7798baec19f9] During"
+    ],
+    "metrics": [
+     "max_gap_s=25.2 (normal 13.1); mean_gap_s=2.5 (normal 1.6); duration_s=31.9 (normal 20.4)"
+    ],
+    "prediction": [
+     "failure probability 0.91 (baseline logistic regression 1.00)"
+    ]
+   },
+   "recommended_actions": [
+    {
+     "pattern": "instance_lifecycle_delay",
+     "title": "Instance lifecycle failure / slow build",
+     "action": "Inspect the compute host that runs the VM: hypervisor (libvirt/qemu) health, image backend and disk I/O, host reachability. Migrate or rebuild the VM if it does not become ACTIVE; stop scheduling new VMs to the host until the step time is back to ~13 s.",
+     "why": "The VM's build (claim -> create image -> VM started -> network plugged -> active) took much longer than on normal runs. The stalled step is 'Creating image -> VM started' (normal ~13 s), i.e. the hypervisor/host side - consistent with the injected machine, disk or network faults.",
+     "expected_recovery": "2-10 min (rebuild / migrate the VM)",
+     "confidence": {
+      "level": "High",
+      "value": 0.91,
+      "source": "RandomForest failure probability"
+     },
+     "confidence_source": "IsolationForest score / RandomForest failure probability"
+    }
+   ],
+   "confidence": {
+    "level": "High",
+    "value": 0.91,
+    "source": "RandomForest failure probability"
+   },
+   "expected_impact": "VM provisioning delayed; user may time out waiting for ACTIVE",
+   "incident": "INC-003",
+   "label": 1
+  },
+  {
+   "target": "544fd51c-4edc-4780-baae-ba1d80a0acfc",
+   "type": "instance",
+   "summary": "VM 544fd51c (abnormal): failure probability 0.91 -> High risk. Main signals: max_gap_s=34.6 (normal 13.1); mean_gap_s=3.3 (normal 1.6); duration_s=42.6 (normal 20.4). 'Creating image -> VM started' took 34.6s (normal ~13s). The stall watchdog fired 26s before the spawn finished.",
+   "root_cause": {
+    "service": "nova-compute",
+    "reason": "VM build stalled on the compute host: 'Creating image -> VM started' took 34.6s (normal ~13s)."
+   },
+   "evidence": {
+    "log_lines": [
+     "nova-api.log.2017-05-14_21:27:04 2017-05-14 21:07:37.372 25746 INFO nova.osapi_compute.wsgi.server [req-208eff6b-ef32-420e-b22d-8943e1e71fee 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4",
+     "nova-compute.log.2017-05-14_21:27:09 2017-05-14 21:07:37.924 2931 INFO nova.virt.libvirt.driver [req-d6143bd4-9784-4e95-a0c8-83fba00530b6 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4c35",
+     "nova-compute.log.2017-05-14_21:27:09 2017-05-14 21:08:12.571 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: 544fd51c-4edc-4780-baae-ba1d80a0acfc] VM Sta",
+     "nova-compute.log.2017-05-14_21:27:09 2017-05-14 21:08:12.636 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: 544fd51c-4edc-4780-baae-ba1d80a0acfc] VM Pau",
+     "nova-compute.log.2017-05-14_21:27:09 2017-05-14 21:08:12.757 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: 544fd51c-4edc-4780-baae-ba1d80a0acfc] During",
+     "nova-compute.log.2017-05-14_21:27:09 2017-05-14 21:08:19.736 2931 INFO nova.compute.manager [req-d6143bd4-9784-4e95-a0c8-83fba00530b6 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4c35a9e "
+    ],
+    "metrics": [
+     "max_gap_s=34.6 (normal 13.1); mean_gap_s=3.3 (normal 1.6); duration_s=42.6 (normal 20.4)"
+    ],
+    "prediction": [
+     "failure probability 0.91 (baseline logistic regression 1.00)"
+    ]
+   },
+   "recommended_actions": [
+    {
+     "pattern": "instance_lifecycle_delay",
+     "title": "Instance lifecycle failure / slow build",
+     "action": "Inspect the compute host that runs the VM: hypervisor (libvirt/qemu) health, image backend and disk I/O, host reachability. Migrate or rebuild the VM if it does not become ACTIVE; stop scheduling new VMs to the host until the step time is back to ~13 s.",
+     "why": "The VM's build (claim -> create image -> VM started -> network plugged -> active) took much longer than on normal runs. The stalled step is 'Creating image -> VM started' (normal ~13 s), i.e. the hypervisor/host side - consistent with the injected machine, disk or network faults.",
+     "expected_recovery": "2-10 min (rebuild / migrate the VM)",
+     "confidence": {
+      "level": "High",
+      "value": 0.906,
+      "source": "RandomForest failure probability"
+     },
+     "confidence_source": "IsolationForest score / RandomForest failure probability"
+    }
+   ],
+   "confidence": {
+    "level": "High",
+    "value": 0.906,
+    "source": "RandomForest failure probability"
+   },
+   "expected_impact": "VM provisioning delayed; user may time out waiting for ACTIVE",
+   "incident": "INC-001",
+   "label": 1
+  },
+  {
+   "target": "d7d68893-c44f-4e7c-8d4b-0e7801d62776",
+   "type": "instance",
+   "summary": "VM d7d68893 (abnormal): failure probability 0.42 -> Medium risk. Main signals: max_gap_s=19.8 (normal 13.1); mean_gap_s=2.1 (normal 1.6); duration_s=27.4 (normal 20.4). 'Creating image -> VM started' took 19.8s (normal ~13s). The stall watchdog fired 10s before the spawn finished.",
+   "root_cause": {
+    "service": "nova-compute",
+    "reason": "VM build stalled on the compute host: 'Creating image -> VM started' took 19.8s (normal ~13s)."
+   },
+   "evidence": {
+    "log_lines": [
+     "nova-api.log.2017-05-14_21:56:07 2017-05-14 21:44:37.102 25746 INFO nova.osapi_compute.wsgi.server [req-3b5305dd-ffe9-4111-b600-b212ce163d13 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:44:37.818 2931 INFO nova.virt.libvirt.driver [req-f9361a00-2b5e-4384-8f0f-8321342ef004 113d3a99c3da401fbd62cc2caa5b96d2 54fadb412c4e40cdbaed9335e4c35",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:44:57.626 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: d7d68893-c44f-4e7c-8d4b-0e7801d62776] VM Sta",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:44:57.698 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: d7d68893-c44f-4e7c-8d4b-0e7801d62776] VM Pau",
+     "nova-compute.log.2017-05-14_21:56:26 2017-05-14 21:44:57.819 2931 INFO nova.compute.manager [req-3ea4052c-895d-4b64-9e2d-04d64c4d94ab - - - - -] [instance: d7d68893-c44f-4e7c-8d4b-0e7801d62776] During"
+    ],
+    "metrics": [
+     "max_gap_s=19.8 (normal 13.1); mean_gap_s=2.1 (normal 1.6); duration_s=27.4 (normal 20.4)"
+    ],
+    "prediction": [
+     "failure probability 0.42 (baseline logistic regression 0.64)"
+    ]
+   },
+   "recommended_actions": [
+    {
+     "pattern": "instance_lifecycle_delay",
+     "title": "Instance lifecycle failure / slow build",
+     "action": "Inspect the compute host that runs the VM: hypervisor (libvirt/qemu) health, image backend and disk I/O, host reachability. Migrate or rebuild the VM if it does not become ACTIVE; stop scheduling new VMs to the host until the step time is back to ~13 s.",
+     "why": "The VM's build (claim -> create image -> VM started -> network plugged -> active) took much longer than on normal runs. The stalled step is 'Creating image -> VM started' (normal ~13 s), i.e. the hypervisor/host side - consistent with the injected machine, disk or network faults.",
+     "expected_recovery": "2-10 min (rebuild / migrate the VM)",
+     "confidence": {
+      "level": "Medium",
+      "value": 0.418,
+      "source": "RandomForest failure probability"
+     },
+     "confidence_source": "IsolationForest score / RandomForest failure probability"
+    }
+   ],
+   "confidence": {
+    "level": "Medium",
+    "value": 0.418,
+    "source": "RandomForest failure probability"
+   },
+   "expected_impact": "VM provisioning delayed; user may time out waiting for ACTIVE",
+   "incident": "INC-003",
+   "label": 0
+  }
+ ],
+ "llm": {
+  "enabled": false,
+  "model": "gemini-3.5-flash"
+ }
+}

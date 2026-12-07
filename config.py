@@ -19,6 +19,7 @@ LOG_FILES = {
     "abnormal": DATA_RAW / "openstack_abnormal.log",
 }
 LABEL_FILE = DATA_RAW / "anomaly_labels.txt"
+DATASET_URL = "https://zenodo.org/records/8196385/files/OpenStack.tar.gz"
 NORMAL_RUNS = ["normal1", "normal2"]
 
 # processed outputs (the "message bus" between agents)
