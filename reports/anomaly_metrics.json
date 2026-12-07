@@ -1,0 +1,66 @@
+{
+  "excluded_truncated_instances": 13,
+  "threshold_score": 0.6362,
+  "abnormal_run_heldout": {
+    "n_instances": 193,
+    "n_true_anomalies": 4,
+    "n_flagged": 6,
+    "precision": 0.667,
+    "recall": 1.0,
+    "f1": 0.8,
+    "confusion_matrix [[TN,FP],[FN,TP]]": [
+      [
+        187,
+        2
+      ],
+      [
+        0,
+        4
+      ]
+    ]
+  },
+  "all_instances": {
+    "n_instances": 2056,
+    "n_true_anomalies": 4,
+    "n_flagged": 25,
+    "precision": 0.16,
+    "recall": 1.0,
+    "f1": 0.276,
+    "confusion_matrix [[TN,FP],[FN,TP]]": [
+      [
+        2031,
+        21
+      ],
+      [
+        0,
+        4
+      ]
+    ]
+  },
+  "rank_of_labelled_instances_in_abnormal_run": [
+    1,
+    3,
+    4,
+    5
+  ],
+  "window_detector": {
+    "windows_scored": 5302,
+    "windows_flagged": 23,
+    "real_anomalies": 15,
+    "normal_spikes": 8,
+    "by_run": {
+      "abnormal": {
+        "normal_spike": 0,
+        "real_anomaly": 2
+      },
+      "normal1": {
+        "normal_spike": 1,
+        "real_anomaly": 2
+      },
+      "normal2": {
+        "normal_spike": 7,
+        "real_anomaly": 11
+      }
+    }
+  }
+}

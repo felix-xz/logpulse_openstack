@@ -24,6 +24,7 @@ NORMAL_RUNS = ["normal1", "normal2"]
 # processed outputs (the "message bus" between agents)
 PARSED_PATH = DATA_PROCESSED / "parsed.parquet"
 TEMPLATES_PATH = DATA_PROCESSED / "templates.csv"
+PARSER_STATS_PATH = DATA_PROCESSED / "parser_stats.json"
 METRICS_PATH = DATA_PROCESSED / "metrics.parquet"
 ANOMALIES_PARQUET = DATA_PROCESSED / "anomalies.parquet"
 ANOMALIES_JSON = DATA_PROCESSED / "anomalies.json"
@@ -46,7 +47,9 @@ MIN_ABS_ERRORS = 1         # an error-count spike must contain at least this man
 METRICS_TO_SCORE = ["log_volume", "error_count", "warning_count", "error_rate",
                     "p95_resp_time", "non_2xx_count", "max_spawn_time"]
 # Metrics whose spike means "something is wrong" (vs. volume, which can be a harmless burst)
-SEVERE_METRICS = {"error_count", "error_rate", "p95_resp_time", "non_2xx_count", "max_spawn_time"}
+SEVERE_METRICS = {"error_count", "error_rate", "p95_resp_time", "non_2xx_count", "max_spawn_time",
+                  "log_volume_drop"}
+DROP_RATIO = 0.5           # volume below 50 % of its baseline (and z < -3) = traffic drop
 EVIDENCE_LINES = 5         # raw log lines attached to every anomaly
 IFOREST_N_ESTIMATORS = 200
 IFOREST_THRESHOLD_PCT = 99  # flag instances scoring above the 99th pct of normal-run training scores

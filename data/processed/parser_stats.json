@@ -1,0 +1,34 @@
+{
+  "total_lines": 207820,
+  "parsed_lines": 207820,
+  "unparsed_lines": 0,
+  "parse_rate": 1.0,
+  "n_templates": 104,
+  "n_labelled_instances": 4,
+  "n_instances": 2069,
+  "lines_per_run": {
+    "normal2": 137074,
+    "normal1": 52312,
+    "abnormal": 18434
+  },
+  "time_range": {
+    "abnormal": [
+      "2017-05-14 19:39:01.445000",
+      "2017-05-14 21:56:25.531000"
+    ],
+    "normal1": [
+      "2017-05-16 00:00:00.008000",
+      "2017-05-16 06:25:02.870000"
+    ],
+    "normal2": [
+      "2017-05-16 15:15:54.960000",
+      "2017-05-17 12:02:35.320000"
+    ]
+  },
+  "levels": {
+    "INFO": 204506,
+    "WARNING": 3118,
+    "ERROR": 194,
+    "CRITICAL": 2
+  }
+}

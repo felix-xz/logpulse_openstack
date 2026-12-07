@@ -6,6 +6,7 @@ The bracket block is "[-]" for some lines and missing for multi-line Python trac
 """
 from __future__ import annotations
 
+import json
 import logging
 import re
 from pathlib import Path
@@ -135,7 +136,11 @@ class ParserAgent:
             "n_templates": len(templates),
             "n_labelled_instances": len(labels),
             "n_instances": int(parsed["instance_id"].nunique()),
+            "lines_per_run": parsed["run"].value_counts().to_dict(),
+            "time_range": {r: [str(g.min()), str(g.max())] for r, g in parsed.groupby("run")["timestamp"]},
+            "levels": parsed["level"].value_counts().to_dict(),
         }
+        config.PARSER_STATS_PATH.write_text(json.dumps(self.stats, indent=2))
         log.info("parsed %s lines (%.4f%% success), %d templates, %d instances, %d labelled anomalous",
                  f"{len(parsed):,}", 100 * self.stats["parse_rate"], len(templates),
                  self.stats["n_instances"], len(labels))
