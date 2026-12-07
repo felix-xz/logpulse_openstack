@@ -242,10 +242,13 @@ class AnomalyAgent:
             gaps = inst["timestamp"].diff().dt.total_seconds()
             i = int(np.nanargmax(gaps.values)) if len(inst) > 1 else 0
             ev = inst.iloc[max(i - 2, 0): i + 3]["raw"].str[:400].tolist()   # lines around the longest gap
+            # the anomaly's time = the VM's longest silence (when it got stuck), not when it was created
+            gap_start = inst["timestamp"].iloc[max(i - 1, 0)]
+            gap_end = inst["timestamp"].iloc[i]
             rows.append({
                 "kind": "instance", "run": f["run"],
                 "service": inst["service"].mode().iat[0],
-                "window_start": inst["timestamp"].min(), "window_end": inst["timestamp"].max(),
+                "window_start": gap_start, "window_end": gap_end,
                 "instance_id": iid, "metric": top, "value": float(f[top]), "baseline": float(med[top]),
                 "score": round(float(f["if_score"]), 3), "classification": "real_anomaly",
                 "triggered_metrics": ", ".join(f"{k}={f[k]:.1f} (normal median {med[k]:.1f})"

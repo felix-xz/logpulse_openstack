@@ -70,6 +70,8 @@ CONTEXT = {
 
 # ---------------------------------------------------------------- Agent 4: prediction
 PREFIX_RATIO = 0.5         # use only the first 50 % of an instance's events (early warning)
+PREFIX_SENSITIVITY = [0.25, 0.4, 0.5, 0.75, 1.0]   # also report how early we can predict
+STALL_MARGIN_S = 1.0       # watchdog threshold = slowest normal "Creating image -> VM started" + margin
 TEST_SIZE = 0.3
 CV_FOLDS = 5               # reduced automatically if there are fewer positive examples
 RISK_HIGH = 0.7
@@ -78,6 +80,7 @@ TREND_LAST_N = 15          # fit the linear trend on the last N windows
 TREND_THRESHOLDS = {       # thresholds used for "time to threshold"
     "error_rate": 0.05,
     "p95_resp_time": 1.0,  # seconds
+    "max_spawn_time": 30.0,  # seconds
 }
 
 # ---------------------------------------------------------------- Agent 5: advisor

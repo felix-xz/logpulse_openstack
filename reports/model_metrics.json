@@ -1,0 +1,244 @@
+{
+  "setup": {
+    "prefix_ratio": 0.5,
+    "n_instances": 2056,
+    "n_failures": 4,
+    "n_features": 26,
+    "excluded_truncated": "VMs cut by log-file boundaries"
+  },
+  "holdout_test": {
+    "n_test": 617,
+    "n_failures_in_test": 1,
+    "random_forest": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "avg_precision": 1.0,
+      "confusion_matrix [[TN,FP],[FN,TP]]": [
+        [
+          616,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    "logistic_regression": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "avg_precision": 1.0,
+      "confusion_matrix [[TN,FP],[FN,TP]]": [
+        [
+          616,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    }
+  },
+  "cross_validation": {
+    "k_folds": 4,
+    "note": "k = min(5, number of failures = 4) so every fold contains a failure",
+    "random_forest": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "avg_precision": 1.0,
+      "confusion_matrix [[TN,FP],[FN,TP]]": [
+        [
+          2052,
+          0
+        ],
+        [
+          0,
+          4
+        ]
+      ],
+      "fold_f1": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean_fold_f1": 1.0
+    },
+    "logistic_regression": {
+      "precision": 0.8,
+      "recall": 1.0,
+      "f1": 0.889,
+      "roc_auc": 1.0,
+      "avg_precision": 1.0,
+      "confusion_matrix [[TN,FP],[FN,TP]]": [
+        [
+          2051,
+          1
+        ],
+        [
+          0,
+          4
+        ]
+      ],
+      "fold_f1": [
+        1.0,
+        1.0,
+        1.0,
+        0.667
+      ],
+      "mean_fold_f1": 0.917
+    },
+    "rank_of_failures_by_rf_probability": [
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  "leakage_check": {
+    "run_identification_auc_with_our_features": 0.539,
+    "run_identification_auc_with_leaky_time_features": 1.0,
+    "leaky_feature_importance_rank": {
+      "start_epoch": 4,
+      "start_hour": 5
+    },
+    "leaky_top5_features": {
+      "max_gap_s": 0.266,
+      "duration_s": 0.249,
+      "mean_gap_s": 0.184,
+      "start_epoch": 0.15,
+      "start_hour": 0.107
+    },
+    "abnormal_run_only_cv": {
+      "precision": 0.8,
+      "recall": 1.0,
+      "f1": 0.889,
+      "roc_auc": 0.997,
+      "avg_precision": 0.804,
+      "confusion_matrix [[TN,FP],[FN,TP]]": [
+        [
+          188,
+          1
+        ],
+        [
+          0,
+          4
+        ]
+      ]
+    },
+    "excluded_feature_types": [
+      "timestamps / time of day",
+      "run name / source file",
+      "request ids",
+      "instance ids",
+      "pid",
+      "line numbers",
+      "HTTP response length"
+    ]
+  },
+  "prefix_sensitivity_cv": {
+    "0.25": {
+      "events_seen_of_28": 7,
+      "f1": 0.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "roc_auc": 0.205
+    },
+    "0.4": {
+      "events_seen_of_28": 12,
+      "f1": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "roc_auc": 1.0
+    },
+    "0.5": {
+      "events_seen_of_28": 14,
+      "f1": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "roc_auc": 1.0
+    },
+    "0.75": {
+      "events_seen_of_28": 21,
+      "f1": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "roc_auc": 1.0
+    },
+    "1.0": {
+      "events_seen_of_28": 28,
+      "f1": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "roc_auc": 1.0
+    }
+  },
+  "prefix_model_lead_time_s_before_lifecycle_end": {
+    "1643649d-2f42-4303-bfcd-7798baec19f9": 22.5,
+    "544fd51c-4edc-4780-baae-ba1d80a0acfc": 22.8,
+    "a445709b-6ad0-40ec-8860-bec60b6ca0c2": 23.1,
+    "ae651dff-c7ad-43d6-ac96-bbcd820ccca8": 22.8
+  },
+  "stall_watchdog": {
+    "rule": "alert if 'VM Started' not seen 16.3s after 'Creating image'",
+    "threshold_s": 16.3,
+    "normal_step_median_s": 13.08,
+    "normal_step_max_s": 15.3,
+    "abnormal_run": {
+      "TP": 4,
+      "FP": 1,
+      "FN": 0,
+      "false_positive_ids": [
+        "d7d68893-c44f-4e7c-8d4b-0e7801d62776"
+      ]
+    },
+    "alerts_in_normal_runs": 0,
+    "lead_time_s_before_spawn_completes": {
+      "1643649d-2f42-4303-bfcd-7798baec19f9": 15.0,
+      "544fd51c-4edc-4780-baae-ba1d80a0acfc": 25.5,
+      "a445709b-6ad0-40ec-8860-bec60b6ca0c2": 34.4,
+      "ae651dff-c7ad-43d6-ac96-bbcd820ccca8": 13.2
+    }
+  },
+  "feature_importance_top10": {
+    "max_gap_s": 0.3243,
+    "mean_gap_s": 0.2963,
+    "duration_s": 0.2783,
+    "max_resp_time": 0.0539,
+    "tpl_T006": 0.0255,
+    "seq_len": 0.0217,
+    "warning_count": 0.0,
+    "error_count": 0.0,
+    "n_api_calls": 0.0,
+    "tpl_T009": 0.0
+  },
+  "risk_counts": {
+    "Low": 2051,
+    "High": 4,
+    "Medium": 1
+  },
+  "risk_counts_by_run": {
+    "abnormal": {
+      "High": 4,
+      "Low": 188,
+      "Medium": 1
+    },
+    "normal1": {
+      "High": 0,
+      "Low": 552,
+      "Medium": 0
+    },
+    "normal2": {
+      "High": 0,
+      "Low": 1311,
+      "Medium": 0
+    }
+  }
+}
