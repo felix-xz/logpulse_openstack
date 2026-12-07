@@ -1,0 +1,105 @@
+template_id,template,count
+T001,"<*> ""GET /v2/<*>/servers/detail HTTP/<*>"" status: <*> len: <*> time: <*>",67363
+T002,image <*> at (/var/lib/nova/instances/_base/<*>): checking,12043
+T003,"image <*> at (/var/lib/nova/instances/_base/<*>): in use: on this node <*> local, <*> on other nodes sharing this instance storage",12043
+T004,Active base files: /var/lib/nova/instances/_base/<*>,12035
+T005,"<*>,<*> ""GET /openstack/<*>-<*>-<*>/meta_data.json HTTP/<*>"" status: <*> len: <*> time: <*>",5386
+T006,[instance: <*>] VM Resumed (Lifecycle Event),4132
+T007,"<*> ""POST /v2/<*>/os-server-external-events HTTP/<*>"" status: <*> len: <*> time: <*>",4129
+T008,"<*>,<*> ""GET /openstack/<*>-<*>-<*>/vendor_data.json HTTP/<*>"" status: <*> len: <*> time: <*>",4071
+T009,[instance: <*>] During sync_power_state the instance has a pending task (spawning). Skip.,4049
+T010,Unknown base file: /var/lib/nova/instances/_base/<*>,3059
+T011,Removable base files: /var/lib/nova/instances/_base/<*>,3059
+T012,[instance: <*>] VM Stopped (Lifecycle Event),2067
+T013,[instance: <*>] VM Started (Lifecycle Event),2066
+T014,[instance: <*>] VM Paused (Lifecycle Event),2066
+T015,[instance: <*>] Instance spawned successfully.,2066
+T016,[instance: <*>] Took <*> seconds to spawn the instance on the hypervisor.,2066
+T017,[instance: <*>] Took <*> seconds to build instance.,2066
+T018,"<*> ""GET /v2/<*>/servers/<*> HTTP/<*>"" status: <*> len: <*> time: <*>",2066
+T019,[instance: <*>] Creating image,2066
+T020,Creating event network-vif-plugged:<*> for instance <*>,2065
+T021,[instance: <*>] Took <*> seconds to deallocate network for instance.,2065
+T022,"<*> ""POST /v2/<*>/servers HTTP/<*>"" status: <*> len: <*> time: <*>",2065
+T023,"[instance: <*>] Attempting claim: memory <*> MB, disk <*> GB, vcpus <*> CPU",2065
+T024,"[instance: <*>] Total memory: <*> MB, used: <*> MB",2065
+T025,"[instance: <*>] memory limit: <*> MB, free: <*> MB",2065
+T026,"[instance: <*>] Total disk: <*> GB, used: <*> GB",2065
+T027,"[instance: <*>] disk limit not specified, defaulting to unlimited",2065
+T028,"[instance: <*>] Total vcpu: <*> VCPU, used: <*> VCPU",2065
+T029,"[instance: <*>] vcpu limit not specified, defaulting to unlimited",2065
+T030,[instance: <*>] Claim successful,2065
+T031,"<*> ""DELETE /v2/<*>/servers/<*> HTTP/<*>"" status: <*> len: <*> time: <*>",2064
+T032,[instance: <*>] Terminating instance,2064
+T033,[instance: <*>] Instance destroyed successfully.,2064
+T034,[instance: <*>] Deleting instance files /var/lib/nova/instances/<*>_del,2064
+T035,[instance: <*>] Deletion of /var/lib/nova/instances/<*>_del complete,2064
+T036,[instance: <*>] Took <*> seconds to destroy the instance on the hypervisor.,2064
+T037,Removing base or swap file: /var/lib/nova/instances/_base/<*>,2064
+T038,HTTP exception thrown: No instances found for any event,2064
+T039,"<*>,<*> ""GET /openstack/<*>-<*>-<*> HTTP/<*>"" status: <*> len: <*> time: <*>",2063
+T040,"<*>,<*> ""GET /openstack/<*>-<*>-<*>/user_data HTTP/<*>"" status: <*> len: <*> time: <*>",1905
+T041,Auditing locally available compute resources for node cp-<*>.slowvm1.tcloud-pg0.utah.cloudlab.us,1739
+T042,"Total usable vcpus: <*>, total allocated vcpus: <*>",1739
+T043,Final resource view: name=cp-<*>.slowvm1.tcloud-pg0.utah.cloudlab.us phys_ram=<*>MB used_ram=<*>MB phys_disk=<*>GB used_disk=<*>GB total_vcpus=<*> used_vcpus=<*> pci_stats=[],1739
+T044,Compute_service record updated for cp-<*>.slowvm1.tcloud-pg0.utah.cloudlab.us:cp-<*>.slowvm1.tcloud-pg0.utah.cloudlab.us,1739
+T045,"<*>,<*> ""GET /latest/meta-data/ HTTP/<*>"" status: <*> len: <*> time: <*>",1368
+T046,"<*>,<*> ""GET /latest/meta-data/block-device-mapping/ HTTP/<*>"" status: <*> len: <*> time: <*>",1180
+T047,Base or swap file too young to remove: /var/lib/nova/instances/_base/<*>,995
+T048,"<*>,<*> ""GET /latest/meta-data/block-device-mapping/ami HTTP/<*>"" status: <*> len: <*> time: <*>",978
+T049,"<*>,<*> ""GET /latest/meta-data/block-device-mapping/root HTTP/<*>"" status: <*> len: <*> time: <*>",820
+T050,"<*>,<*> ""GET /latest/meta-data/placement/ HTTP/<*>"" status: <*> len: <*> time: <*>",670
+T051,"<*>,<*> ""GET /latest/meta-data/placement/availability-zone HTTP/<*>"" status: <*> len: <*> time: <*>",535
+T052,Successfully synced instances from host 'cp-<*>.slowvm1.tcloud-pg0.utah.cloudlab.us'.,502
+T053,"<*>,<*> ""GET /latest/meta-data/local-ipv4 HTTP/<*>"" status: <*> len: <*> time: <*>",413
+T054,The instance sync for host 'cp-<*>.slowvm1.tcloud-pg0.utah.cloudlab.us' did not match. Re-created its InstanceList.,364
+T055,"<*>,<*> ""GET /latest/meta-data/reservation-id HTTP/<*>"" status: <*> len: <*> time: <*>",318
+T056,"<*>,<*> ""GET /latest/meta-data/local-hostname HTTP/<*>"" status: <*> len: <*> time: <*>",226
+T057,"<*> ""GET /v2/<*>/servers/detail?all_tenants=True&changes-since=<*> HTTP/<*>"" status: <*> len: <*> time: <*>",177
+T058,"<*> ""GET /v2/<*>/servers/detail?all_tenants=True&changes-since=<*>&host=cp-<*>.slowvm1.tcloud-pg0.utah.cloudlab.us HTTP/<*>"" status: <*> len: <*> time: <*>",176
+T059,"<*>,<*> ""GET /latest/meta-data/security-groups HTTP/<*>"" status: <*> len: <*> time: <*>",152
+T060,"<*> ""GET /v2/<*>/flavors/<*> HTTP/<*>"" status: <*> len: <*> time: <*>",144
+T061,"<*> ""GET /v2/<*>/images/<*> HTTP/<*>"" status: <*> len: <*> time: <*>",144
+T062,"<*>,<*> ""GET /latest/meta-data/ami-launch-index HTTP/<*>"" status: <*> len: <*> time: <*>",102
+T063,"<*>,<*> ""GET /latest/meta-data/public-hostname HTTP/<*>"" status: <*> len: <*> time: <*>",74
+T064,"<*>,<*> ""GET /latest/meta-data/hostname HTTP/<*>"" status: <*> len: <*> time: <*>",54
+T065,"While synchronizing instance power states, found <*> instances in the database and <*> instances on the hypervisor.",45
+T066,"<*>,<*> ""GET /latest/meta-data/ami-id HTTP/<*>"" status: <*> len: <*> time: <*>",33
+T067,Running instance usage audit for host cp-<*>.slowvm1.tcloud-pg0.utah.cloudlab.us from <*>-<*>-<*> <*>:<*>:<*> to <*>-<*>-<*> <*>:<*>:<*>. <*> instances.,30
+T068,"<*>,<*> ""GET /latest/meta-data/instance-action HTTP/<*>"" status: <*> len: <*> time: <*>",25
+T069,"couldn't obtain the vcpu count from domain id: <*>, exception: Requested operation is not valid: cpu affinity is not supported",12
+T070,"<*>,<*> ""GET /latest/meta-data/public-ipv4 HTTP/<*>"" status: <*> len: <*> time: <*>",10
+T071,"<*>,<*> ""GET /latest/meta-data/ami-manifest-path HTTP/<*>"" status: <*> len: <*> time: <*>",8
+T072,Error during ComputeManager._run_image_cache_manager_pass,8
+T073,Traceback (most recent call last):,8
+T074,"File ""/usr/lib/python2.<*>/dist-packages/oslo_service/periodic_task.py"", line <*>, in run_periodic_tasks",8
+T075,"task(self, context)",8
+T076,"File ""/usr/lib/python2.<*>/dist-packages/nova/compute/manager.py"", line <*>, in _run_image_cache_manager_pass",8
+T077,"self.driver.manage_image_cache(context, filtered_instances)",8
+T078,"File ""/usr/lib/python2.<*>/dist-packages/nova/virt/libvirt/driver.py"", line <*>, in manage_image_cache",8
+T079,"self.image_cache_manager.update(context, all_instances)",8
+T080,"File ""/usr/lib/python2.<*>/dist-packages/nova/virt/libvirt/imagecache.py"", line <*>, in update",8
+T081,"self._age_and_verify_cached_images(context, all_instances, base_dir)",8
+T082,"File ""/usr/lib/python2.<*>/dist-packages/nova/virt/libvirt/imagecache.py"", line <*>, in _age_and_verify_cached_images",8
+T083,inuse_backing_images = self._list_backing_images(),8
+T084,"File ""/usr/lib/python2.<*>/dist-packages/nova/virt/libvirt/imagecache.py"", line <*>, in _list_backing_images",8
+T085,disk_path),8
+T086,"File ""/usr/lib/python2.<*>/dist-packages/nova/virt/libvirt/utils.py"", line <*>, in get_disk_backing_file",8
+T087,"backing_file = images.qemu_img_info(path, format).backing_file",8
+T088,"File ""/usr/lib/python2.<*>/dist-packages/nova/virt/images.py"", line <*>, in qemu_img_info",8
+T089,raise exception.InvalidDiskInfo(reason=msg),8
+T090,InvalidDiskInfo: Disk info file is invalid: qemu-img failed to execute on /var/lib/nova/instances/<*>/disk : Unexpected error while running command.,8
+T091,Command: /usr/bin/python -m oslo_concurrency.prlimit --as=<*> --cpu=<*> -- env LC_ALL=C LANG=C qemu-img info /var/lib/nova/instances/<*>/disk,8
+T092,Exit code: <*>,8
+T093,Stdout: u'',8
+T094,"Stderr: u""qemu-img: Could not open '/var/lib/nova/instances/<*>/disk': Could not open '/var/lib/nova/instances/<*>/disk': No such file or directory\n""",8
+T095,,8
+T096,"<*>,<*> ""GET /latest/meta-data/instance-type HTTP/<*>"" status: <*> len: <*> time: <*>",6
+T097,"<*>,<*> ""GET /latest/meta-data/instance-id HTTP/<*>"" status: <*> len: <*> time: <*>",6
+T098,[instance: <*>] During sync_power_state the instance has a pending task (deleting). Skip.,3
+T099,Bad response code while validating token: <*>,2
+T100,"Identity response: <!DOCTYPE HTML PUBLIC ""-//IETF//DTD HTML <*>//EN"">",2
+T101,Unable to validate token: Failed to fetch token data from identity server,2
+T102,"<*> ""GET /v2/<*>/flavors HTTP/<*>"" status: <*> len: <*> time: <*>",1
+T103,"<*> ""GET /v2/<*>/images HTTP/<*>"" status: <*> len: <*> time: <*>",1
+T104,[instance: <*>] During sync_power_state the instance has a pending task (networking). Skip.,1
